@@ -1,0 +1,36 @@
+[submodule "trustrag-agent-service"]
+	path = trustrag-agent-service
+	url = https://github.com/SonHai-code/trustrag-agent-service.git
+	branch = main
+[submodule "trustrag-embedding-service"]
+	path = trustrag-embedding-service
+	url = https://github.com/SonHai-code/trustrag-embedding-service.git
+	branch = main
+[submodule "trustrag-gateway-service"]
+	path = trustrag-gateway-service
+	url = https://github.com/SonHai-code/trustrag-gateway-service.git
+	branch = main
+[submodule "trustrag-infra"]
+	path = trustrag-infra
+	url = https://github.com/SonHai-code/trustrag-infra.git
+	branch = main
+[submodule "trustrag-ingestion-service"]
+	path = trustrag-ingestion-service
+	url = https://github.com/SonHai-code/trustrag-ingestion-service.git
+	branch = main
+[submodule "trustrag-mcp-server"]
+	path = trustrag-mcp-server
+	url = https://github.com/SonHai-code/trustrag-mcp-server.git
+	branch = main
+[submodule "trustrag-reranker-service"]
+	path = trustrag-reranker-service
+	url = https://github.com/SonHai-code/trustrag-reranker-service.git
+	branch = main
+[submodule "trustrag-ui"]
+	path = trustrag-ui
+	url = https://github.com/SonHai-code/trustrag-ui.git
+	branch = main
+[submodule "trustrag-user-service"]
+	path = trustrag-user-service
+	url = https://github.com/SonHai-code/trustrag-user-service.git
+	branch = main

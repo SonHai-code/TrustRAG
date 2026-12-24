@@ -1,0 +1,6 @@
+.cache/
+__pycache__/
+.pytest_cache/
+reports/*
+!reports/.gitkeep
+!reports/baseline.json

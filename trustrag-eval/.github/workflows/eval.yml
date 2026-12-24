@@ -1,0 +1,100 @@
+# Evaluation of the running system. Three tiers:
+#   offline  every push / PR: unit tests + dataset validation (no LLM, no network, seconds)
+#   smoke    every PR that touches the agent, gateway, MCP or prompts: ~35 canary questions against STAGING, with the real model
+#   full     nightly + on demand: the whole golden set, every judged metric, the Markdown report (artifact)
+# Exit codes of `python -m trustrag_eval run`:  0 pass · 1 quality gate failed · 3 evaluation infrastructure error
+# (agent down, expired API key, index not holding the documents): reported as such, never as a quality number.
+name: Evaluation
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 20 * * *"        # 03:17 Asia/Saigon
+  workflow_dispatch:
+    inputs:
+      save_baseline:
+        description: "Save this run as reports/baseline.json (then commit it in a PR)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+      - run: python -m trustrag_eval validate
+      # The README says how many items a person reviewed: keep the claim and the data in step.
+      - run: python -m trustrag_eval validate --min-reviewed "$(cat dataset/MIN_REVIEWED)"
+
+  smoke:
+    needs: offline
+    if: github.event_name == 'pull_request' && vars.EVAL_BASE_URL != ''
+    runs-on: ubuntu-latest
+    env:
+      EVAL_BASE_URL: ${{ vars.EVAL_BASE_URL }}
+      EVAL_CHAT_PATH: ${{ vars.EVAL_CHAT_PATH }}
+      EVAL_API_KEY: ${{ secrets.EVAL_API_KEY }}
+      JUDGE_PROVIDER: ${{ vars.JUDGE_PROVIDER }}
+      JUDGE_MODEL: ${{ vars.JUDGE_MODEL }}
+      JUDGE_API_KEY: ${{ secrets.JUDGE_API_KEY }}
+      EMBED_URL: ${{ vars.EMBED_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -r requirements.txt
+      - id: run
+        run: |
+          set +e
+          python -m trustrag_eval run --tier smoke --tag "${GITHUB_SHA::8}"
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = "3" ]; then echo "::error title=Evaluation infrastructure error::the agent, the judge key or the index was unavailable. This is NOT a quality regression; fix the environment and re-run."; fi
+          exit $code
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: eval-smoke-report, path: reports/, if-no-files-found: ignore}
+      - if: always() && steps.run.outputs.code != '3'
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file reports/latest.md || true
+
+  full:
+    needs: offline
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && vars.EVAL_BASE_URL != ''
+    runs-on: ubuntu-latest
+    env:
+      EVAL_BASE_URL: ${{ vars.EVAL_BASE_URL }}
+      EVAL_CHAT_PATH: ${{ vars.EVAL_CHAT_PATH }}
+      EVAL_API_KEY: ${{ secrets.EVAL_API_KEY }}
+      JUDGE_PROVIDER: ${{ vars.JUDGE_PROVIDER }}
+      JUDGE_MODEL: ${{ vars.JUDGE_MODEL }}
+      JUDGE_API_KEY: ${{ secrets.JUDGE_API_KEY }}
+      EMBED_URL: ${{ vars.EMBED_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -r requirements.txt
+      - id: run
+        run: |
+          set +e
+          extra=""
+          if [ "${{ inputs.save_baseline }}" = "true" ]; then extra="--save-baseline"; fi
+          python -m trustrag_eval run --tier full --tag "${GITHUB_SHA::8}" $extra
+          code=$?
+          if [ "$code" = "3" ]; then echo "::error title=Evaluation infrastructure error::the agent, the judge key or the index was unavailable. This is NOT a quality regression."; fi
+          exit $code
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: eval-full-report, path: reports/, if-no-files-found: ignore}
+      - if: always()
+        run: cat reports/latest.md >> "$GITHUB_STEP_SUMMARY" || true

@@ -1,0 +1,36 @@
+# Quality gates. PROVISIONAL until the first full run has produced a baseline: set the numbers from that baseline
+# (see docs/EVALUATION.md "Setting thresholds"), then flip `provisional` to false.
+provisional: true
+
+policy:
+  # An unanswerable question answered from general knowledge (assistant mode): false = counts as a hallucination unless the
+  # judge confirms the answer says the documents do not contain it. true = labelled general knowledge is acceptable.
+  allow_labelled_knowledge: false
+  max_error_rate: 0.20          # more failed requests than this = evaluation infrastructure error (exit 3), not a quality result
+
+# mode: "ci"   fail only when the whole 95% interval is below `min` (above `max`): robust to the noise of a small set
+#       "mean" fail when the mean is below `min` (use for deterministic metrics)
+# drop: fail when the mean is lower than the saved baseline by more than this (needs baseline.json; skipped, with a note, without one)
+# tiers: smoke = every PR (about 30 canary items), full = nightly / main
+gates:
+  - {name: faithfulness,            metric: faithfulness,      min: 0.80, mode: ci,   tiers: [smoke, full]}
+  - {name: correctness,             metric: correctness,       min: 0.70, mode: ci,   tiers: [full]}
+  - {name: answer relevancy,        metric: answer_relevancy,  min: 0.55, mode: ci,   tiers: [full]}
+  - {name: context precision,       metric: context_precision, min: 0.50, mode: ci,   tiers: [full]}
+  - {name: context recall,          metric: context_recall,    min: 0.70, mode: ci,   tiers: [full]}
+  - {name: retrieval hit,           metric: hit,               min: 0.85, mode: mean, tiers: [smoke, full]}
+  - {name: retrieval MRR,           metric: mrr,               min: 0.60, mode: mean, tiers: [full]}
+  - {name: citation precision,      metric: citation_precision, min: 0.70, mode: mean, tiers: [full]}
+  - {name: route accuracy,          metric: route_ok,          min: 0.85, mode: mean, tiers: [smoke, full]}
+  - {name: abstention on unanswerable, metric: abstain_ok,     min: 0.80, mode: ci,   tiers: [smoke, full]}
+  - {name: hallucination rate,      metric: hallucination,     max: 0.20, mode: ci,   tiers: [smoke, full]}
+  - {name: over-refusal,            metric: over_refusal,      max: 0.10, mode: ci,   tiers: [full]}
+  - {name: error rate,              metric: error_rate,        max: 0.10, mode: mean, tiers: [smoke, full]}
+  # regressions against the saved baseline
+  - {name: faithfulness regression, metric: faithfulness,      drop: 0.05, tiers: [full]}
+  - {name: hit regression,          metric: hit,               drop: 0.05, tiers: [smoke, full]}
+  - {name: abstention regression,   metric: abstain_ok,        drop: 0.10, tiers: [full]}
+  - {name: correctness regression,  metric: correctness,       drop: 0.07, tiers: [full]}
+  # no category may collapse behind a good average
+  - {name: lists and clauses keep working, metric: hit, category: multi_article, min: 0.70, mode: mean, tiers: [full]}
+  - {name: structure answers are exact,   metric: mode_ok, category: structure, min: 0.90, mode: mean, tiers: [full]}

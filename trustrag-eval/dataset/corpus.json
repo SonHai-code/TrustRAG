@@ -1,0 +1,14 @@
+{
+ "documents": [
+  "398_2026_ND-CP_731163",
+  "399_2026_ND-CP_731671",
+  "401_2026_ND-CP_732115"
+ ],
+ "articles_per_document": {
+  "398_2026": 5,
+  "399_2026": 5,
+  "401_2026": 30
+ },
+ "source": "ingestion data/processed/chunks.jsonl of 2026-11-19; the golden dataset was written against exactly this text",
+ "note": "If the index holds other documents or a re-ingested version, the gold articles may no longer match: re-validate before trusting a run."
+}
